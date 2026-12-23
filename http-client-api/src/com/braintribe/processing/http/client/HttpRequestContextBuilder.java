@@ -36,6 +36,7 @@ public interface HttpRequestContextBuilder extends HttpConstants {
 	HttpRequestContextBuilder requestPath(String requestPath);
 
 	HttpRequestContextBuilder requestMethod(String requestMethod);
+	HttpRequestContextBuilder idempotent(boolean idempotent);
 
 	HttpRequestContextBuilder consumes(String consumes);
 

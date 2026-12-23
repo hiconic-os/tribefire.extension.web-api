@@ -109,14 +109,16 @@ import com.braintribe.web.multipart.api.PartWriter;
 import com.braintribe.web.multipart.impl.Multiparts;
 
 @SuppressWarnings("deprecation")
-public class GmHttpClient implements HttpClient {
+public class GmHttpClient implements HttpClient, AutoCloseable {
 
 	private static final Logger logger = Logger.getLogger(GmHttpClient.class);
 	private static final int MAX_REASON_BODY_BYTES = 16 * 1024;
 	private static final int MAX_ERROR_BODY_BYTES = 32 * 1024;
 
 	private String baseUrl;
-	protected HttpClientProvider httpClientProvider = new DefaultHttpClientProvider();
+	protected HttpClientProvider httpClientProvider = freshDefaultProvider();
+	private volatile CloseableHttpClient client;
+	private volatile boolean closed;
 	private RequestConfig httpRequestConfig = RequestConfig.DEFAULT;
 	private MarshallerRegistry marshallerRegistry = defaultMarshallerRegistry();
 	private Credentials credentials = null;
@@ -144,6 +146,12 @@ public class GmHttpClient implements HttpClient {
 	 */
 	public GmHttpClient(String baseUrl) {
 		setBaseUrl(baseUrl);
+	}
+
+	private static HttpClientProvider freshDefaultProvider() {
+		DefaultHttpClientProvider provider = new DefaultHttpClientProvider();
+		provider.setFreshConnections(true);
+		return provider;
 	}
 
 	// ***************************************************************************************************
@@ -251,7 +259,9 @@ public class GmHttpClient implements HttpClient {
 
 			requestLogging(context, requestBuilder, requestUri);
 
-			httpResponse = httpClient.execute(httpRequest);
+			org.apache.http.client.protocol.HttpClientContext apacheContext = org.apache.http.client.protocol.HttpClientContext.create();
+			apacheContext.setAttribute(com.braintribe.transport.http.HttpRetryContext.IDEMPOTENT, context.idempotent());
+			httpResponse = httpClient.execute(httpRequest, apacheContext);
 
 			if (responseLogging != null) {
 				logger.log(responseLogging, "Received response from " + requestUri.toString() + "\n" + summarizeResponse(httpResponse));
@@ -807,6 +817,35 @@ public class GmHttpClient implements HttpClient {
 	}
 
 	private CloseableHttpClient getClient() {
+		if (closed)
+			throw new IllegalStateException("HTTP client is closed");
+		CloseableHttpClient result = client;
+		if (result != null)
+			return result;
+		synchronized (this) {
+			if (closed)
+				throw new IllegalStateException("HTTP client is closed");
+			if (client == null)
+				client = createClient();
+			return client;
+		}
+	}
+
+	@Override
+	public synchronized void close() {
+		closed = true;
+		if (client != null) {
+			try {
+				client.close();
+			} catch (java.io.IOException e) {
+				logger.error("Could not close HTTP client", e);
+			} finally {
+				client = null;
+			}
+		}
+	}
+
+	private CloseableHttpClient createClient() {
 		try {
 			if (credentials != null) {
 				CredentialsProvider credentialsProvider = new BasicCredentialsProvider();

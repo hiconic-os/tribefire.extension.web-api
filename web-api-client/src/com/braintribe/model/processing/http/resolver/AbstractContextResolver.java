@@ -133,6 +133,7 @@ public abstract class AbstractContextResolver implements HttpContextResolver {
 		HttpClient httpClient = getHttpClient(resolver);
 
 		HttpRequestContextBuilder contextBuilder = HttpRequestContextBuilder.instance(httpClient);
+		contextBuilder.idempotent(resolver.entityResolver.meta(com.braintribe.model.meta.data.runtime.Idempotent.T).exclusive() != null);
 		resolver.resolveParameters();
 		resolver.resolveResponseTypes(contextBuilder);
 

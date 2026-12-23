@@ -29,6 +29,7 @@ public interface HttpRequestContext {
 
 	String requestPath();
 	String requestMethod();
+	default boolean idempotent() { return false; }
 
 	Object payload();
 	GenericModelType payloadType();

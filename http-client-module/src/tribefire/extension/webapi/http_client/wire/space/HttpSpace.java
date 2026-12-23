@@ -19,9 +19,11 @@ import org.apache.http.conn.ssl.DefaultHostnameVerifier;
 
 import com.braintribe.model.deployment.http.client.HttpClient;
 import com.braintribe.model.deployment.http.client.HttpClientCertificate;
+import com.braintribe.model.deployment.http.client.NoHttpResponseRetryStrategy;
 import com.braintribe.model.processing.bootstrapping.TribefireRuntime;
 import com.braintribe.transport.http.DefaultHttpClientProvider;
 import com.braintribe.transport.http.HttpClientProvider;
+import com.braintribe.transport.http.NoHttpResponseRetryMode;
 import com.braintribe.transport.ssl.SslSocketFactoryProvider;
 import com.braintribe.transport.ssl.impl.EasySslSocketFactoryProvider;
 import com.braintribe.transport.ssl.impl.PemSslSocketFactoryProvider;
@@ -43,7 +45,7 @@ public class HttpSpace implements WireSpace {
 	public HttpClientProvider nonPoolingClientProvider() {
 		DefaultHttpClientProvider bean = new DefaultHttpClientProvider();
 		bean.setSslSocketFactoryProvider(sslSocketFactoryProvider());
-		bean.setPoolTimeToLive(1L);
+		bean.setFreshConnections(true);
 		return bean;
 	}
 
@@ -56,28 +58,19 @@ public class HttpSpace implements WireSpace {
 		return bean;
 	}
 
-	/**
-	 * The client provider for a concrete HTTP client. Clients which leave the TLS related properties untouched share the module's
-	 * {@link #clientProvider() default provider} and thus its connection pool; anything deviating - a client certificate, an explicit
-	 * certificate validation setting or hostname verification - gets its own provider with its own pool and SSL context.
-	 */
+	/** The provider for one deployed client, including its TLS, connection and retry policy. */
 	public HttpClientProvider clientProviderFor(HttpClient deployable) {
 		boolean defaultTls = deployable.getClientCertificate() == null //
 				&& deployable.getVerifyServerCertificate() == null //
 				&& !Boolean.TRUE.equals(deployable.getVerifyServerHostname());
 
-		return defaultTls ? clientProvider() : tlsSpecificClientProvider(deployable);
-	}
-
-	/** Not managed on purpose: the TLS settings behind it are per client. */
-	private HttpClientProvider tlsSpecificClientProvider(HttpClient deployable) {
 		DefaultHttpClientProvider bean = new DefaultHttpClientProvider();
-		bean.setSslSocketFactoryProvider(tlsSpecificSslSocketFactoryProvider(deployable));
-
-		// the transport defaults to no hostname verification, so this is strictly an opt-in
+		bean.setSslSocketFactoryProvider(defaultTls ? sslSocketFactoryProvider() : tlsSpecificSslSocketFactoryProvider(deployable));
 		if (Boolean.TRUE.equals(deployable.getVerifyServerHostname()))
 			bean.setHostnameVerifier(new DefaultHostnameVerifier());
-
+		bean.setFreshConnections(!Boolean.TRUE.equals(deployable.getKeepAlive()));
+		NoHttpResponseRetryStrategy strategy = deployable.getNoHttpResponseRetryStrategy();
+		bean.setNoHttpResponseRetryMode(strategy == null ? NoHttpResponseRetryMode.LEGACY : NoHttpResponseRetryMode.valueOf(strategy.name()));
 		return bean;
 	}
 

@@ -33,6 +33,11 @@ limitations under the License.
         </license>
     </licenses>
     <dependencies>
+		<dependency>
+			<groupId>com.braintribe.gm</groupId>
+			<artifactId>basic-meta-model</artifactId>
+			<version>${V.com.braintribe.gm}</version>
+		</dependency>
         <dependency>
             <groupId>tribefire.extension.web-api</groupId>
             <artifactId>http-client-api</artifactId>

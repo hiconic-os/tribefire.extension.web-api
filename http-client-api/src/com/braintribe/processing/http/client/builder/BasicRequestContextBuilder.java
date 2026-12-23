@@ -43,6 +43,7 @@ public class BasicRequestContextBuilder implements HttpRequestContextBuilder {
 
 	private String requestPath = DEFAULT_PATH;
 	private String requestMethod = HTTP_METHOD_POST;
+	private boolean idempotent;
 	private String consumes = DEFAULT_MIME_TYPE;
 	private String produces = DEFAULT_MIME_TYPE;
 
@@ -99,6 +100,12 @@ public class BasicRequestContextBuilder implements HttpRequestContextBuilder {
 	@Override
 	public HttpRequestContextBuilder requestMethod(String requestMethod) {
 		this.requestMethod = requestMethod;
+		return this;
+	}
+
+	@Override
+	public HttpRequestContextBuilder idempotent(boolean idempotent) {
+		this.idempotent = idempotent;
 		return this;
 	}
 
@@ -333,6 +340,11 @@ public class BasicRequestContextBuilder implements HttpRequestContextBuilder {
 			@Override
 			public String requestMethod() {
 				return requestMethod;
+			}
+
+			@Override
+			public boolean idempotent() {
+				return idempotent;
 			}
 
 			@Override

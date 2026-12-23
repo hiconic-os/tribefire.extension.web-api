@@ -36,6 +36,8 @@ public interface HttpClient extends Connector {
 	String defaultHeaders = "defaultHeaders";
 	String verifyServerCertificate = "verifyServerCertificate";
 	String verifyServerHostname = "verifyServerHostname";
+	String keepAlive = "keepAlive";
+	String noHttpResponseRetryStrategy = "noHttpResponseRetryStrategy";
 
 	String getBaseUrl();
 	void setBaseUrl(String baseUrl);
@@ -69,5 +71,15 @@ public interface HttpClient extends Connector {
 			+ "Headers of the individual request take precedence, i.e. a default header is only added if the request does not carry it already.")
 	Map<String, String> getDefaultHeaders();
 	void setDefaultHeaders(Map<String, String> defaultHeaders);
+
+	@Name("Keep connections alive")
+	@Description("Reuse HTTP connections across calls. When unset, the historical fresh-connection behavior of the Web API client applies.")
+	Boolean getKeepAlive();
+	void setKeepAlive(Boolean keepAlive);
+
+	@Name("No-response retry strategy")
+	@Description("LEGACY retains the historical retry behavior. IDEMPOTENT retries ambiguous failures only for idempotent requests and counts every attempt. NONE disables no-response retries after transmission may have begun. Requests proven not yet transmitted remain retryable in every mode.")
+	NoHttpResponseRetryStrategy getNoHttpResponseRetryStrategy();
+	void setNoHttpResponseRetryStrategy(NoHttpResponseRetryStrategy strategy);
 
 }
